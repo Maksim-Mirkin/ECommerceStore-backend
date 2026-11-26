@@ -7,6 +7,9 @@ target/
 # Ignore environment variable files
 .env
 
+# Keep local JWT signing keys out of Git
+/src/main/resources/certs/
+
 ### STS ###
 .apt_generated
 .classpath
