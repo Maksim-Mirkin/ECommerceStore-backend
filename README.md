@@ -21,6 +21,7 @@ Designed for scalability, this server-side application can integrate seamlessly 
 - [Project Structure](#project-structure)
 - [Dependencies](#dependencies)
 - [Setup](#setup)
+- [Security configuration](#security-configuration)
 - [API Documentation](#api-documentation)
 - [See also](#see-also)
 - [License](#license)
@@ -111,11 +112,11 @@ simplifies object creation and enhances code readability and maintainability.
     │   │   │   ├── validator
     │   │   │   ├── ECommerceStoreApplication.java
     │   │   ├── resources
-    │   │   │   ├── certs                              # RSA keys
     │   │   │   ├── META-INF                           # Swagger
-    │   │   │   ├── rest                               # http files
+    │   │   │   ├── rest                               # HTTP client requests
     │   │   │   ├── application.properties
-    │   │   │   ├── http-client.private.env.json       # jwt for authentication
+    │   │   │   └── http-client.env.json.example       # Placeholder-only HTTP client config
+    ├── .env.example                                   # Placeholder-only local configuration
     ├── pom.xml                                        # Tools and utilities
     ├── LICENSE
     └── README.md
@@ -140,48 +141,96 @@ dependency is crucial for the application's operation, enhancing its functionali
 | **Spring Boot Starter Test**                   | 3.2.2   | Bundles essential testing tools like JUnit and Mockito for comprehensive unit and integration tests.          |
 | **Spring Boot Starter OAuth2 Resource Server** | 3.2.2   | Integrates OAuth2 for authentication, securing the application via tokens.                                    |
 | **Springdoc OpenAPI Starter Webmvc UI**        | 2.3.0   | Automatically generates OpenAPI documentation for REST APIs, providing a Swagger UI.                          |
-| **MVC Auth Commons**                           | 1.2.0   | Offers tools for integrating Auth0, facilitating authentication and authorization in Spring MVC applications. |
 
 Each component is selected to ensure robust, scalable, and secure operations, aligned with modern software development
 best practices.
 
 ## Setup
 
-Ensure that you have Java 21 and Maven installed on your machine.
+Prerequisites:
 
-1. Open a terminal or command prompt.
+- Java 21 and Maven, or Docker with Docker Compose
+- OpenSSL for generating a local JWT signing key pair
+- MySQL 8 when running directly with Maven
 
-2. Navigate to the directory where you want to clone the repository:
-
-```bash
-cd path/to/your/directory
-```
-
-3. Clone the repository using the following command:
+Clone the repository and enter its directory:
 
 ```bash
 git clone https://github.com/Maksim-Mirkin/ECommerceStore-backend.git
-```
-
-4. Proceed to the project directory by entering:
-
-```bash
 cd ECommerceStore-backend
 ```
 
-5. Build the project with:
+Generate a development-only RSA key pair. The `.secrets` directory is ignored by Git and excluded from the Docker build
+context:
 
 ```bash
-mvn clean install
+mkdir -p .secrets/jwt
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .secrets/jwt/private.pem
+openssl rsa -pubout -in .secrets/jwt/private.pem -out .secrets/jwt/public.pem
 ```
 
-6. Run the project with:
+### Docker Compose
+
+Create local configuration from the placeholder-only example and replace every `replace-...` value with a strong,
+local-only value:
 
 ```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Compose creates a non-root MySQL application user, mounts the RSA keys read-only, and starts the API at
+http://localhost:8080. Swagger UI is available at http://localhost:8080/documentation.
+
+### Maven
+
+Start a MySQL database, then export the required settings in your shell. Spring Boot does not automatically load the
+project's `.env` file when launched directly with Maven.
+
+```bash
+export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/ecommercedb'
+export SPRING_DATASOURCE_USERNAME='<local-database-user>'
+export SPRING_DATASOURCE_PASSWORD='<local-database-password>'
+export RSA_PRIVATE_KEY='file:./.secrets/jwt/private.pem'
+export RSA_PUBLIC_KEY='file:./.secrets/jwt/public.pem'
+
+mvn clean package
 mvn spring-boot:run
 ```
 
-The application will be accessible at http://localhost:8080.
+## Security configuration
+
+No private keys, database passwords, or JWTs are required in source control. Configuration is supplied through these
+environment variables:
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `SPRING_DATASOURCE_URL` | JDBC connection URL | Required |
+| `SPRING_DATASOURCE_USERNAME` | Database application user | Required |
+| `SPRING_DATASOURCE_PASSWORD` | Database application password | Required |
+| `RSA_PRIVATE_KEY` | Spring resource location for the JWT signing key | `file:./.secrets/jwt/private.pem` |
+| `RSA_PUBLIC_KEY` | Spring resource location for the JWT verification key | `file:./.secrets/jwt/public.pem` |
+| `APP_CORS_ALLOWED_ORIGINS` | Comma-separated trusted frontend origins | Local Vite origins only |
+| `APP_JWT_TTL` | JWT lifetime as an ISO-8601 duration | `PT1H` |
+| `APP_SEED_DEMO_USERS_ENABLED` | Opt in to creating local demo users | `false` |
+| `APP_SEED_ADMIN_PASSWORD` | Caller-provided local admin password | Empty |
+| `APP_SEED_CUSTOMER_PASSWORD` | Caller-provided local customer password | Empty |
+
+When demo users are explicitly enabled on an empty database, their usernames are `admin` and `customer`; their
+passwords are never defined by the repository. Set both password variables before the first startup. Do not enable demo
+users in production.
+
+For the checked-in HTTP request files, copy the placeholder example to the ignored private filename and paste only
+short-lived, locally generated tokens:
+
+```bash
+cp src/main/resources/http-client.env.json.example \
+  src/main/resources/http-client.private.env.json
+```
+
+Never commit `.env`, `.secrets/`, `http-client.private.env.json`, private keys, or generated keystores. Production keys
+and credentials should come from the deployment platform's secret manager and must be rotated if they have ever been
+published.
 
 ## API Documentation
 

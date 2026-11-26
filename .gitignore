@@ -4,11 +4,19 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-# Ignore environment variable files
+# Ignore environment variable and local secret files
 .env
+.env.*
+!.env.example
+/.secrets/
+/src/main/resources/http-client.private.env.json
 
 # Keep local JWT signing keys out of Git
 /src/main/resources/certs/
+*.p12
+*.pfx
+*.jks
+*.keystore
 
 ### STS ###
 .apt_generated

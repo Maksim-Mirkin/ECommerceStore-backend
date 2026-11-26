@@ -1,5 +1,6 @@
 package edu.mlm.ecommercestore.service.auth;
 
+import edu.mlm.ecommercestore.config.SecurityProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.springframework.security.core.Authentication;
@@ -9,7 +10,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 public class JWTService {
 
     private final JwtEncoder jwtEncoder;
+    private final SecurityProperties securityProperties;
 
     /**
      * Generates a JWT token for an authenticated user.
@@ -52,7 +53,7 @@ public class JWTService {
                 .subject(authentication.getName())
                 .issuer("self")
                 .issuedAt(now)
-                .expiresAt(now.plus(30, ChronoUnit.DAYS))
+                .expiresAt(now.plus(securityProperties.jwtTtl()))
                 .claim("scope",scope)
                 .build();
 

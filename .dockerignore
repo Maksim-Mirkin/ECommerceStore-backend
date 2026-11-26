@@ -7,6 +7,14 @@ build
 .git
 .gitignore
 
+# Never send local credentials or signing keys to the Docker build context
+.env
+.env.*
+!.env.example
+.secrets
+src/main/resources/certs
+src/main/resources/http-client.private.env.json
+
 # Ignore Docker files
 Dockerfile
 docker-compose.yml

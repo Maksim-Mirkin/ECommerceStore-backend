@@ -14,6 +14,7 @@ import lombok.val;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
@@ -41,6 +42,7 @@ public class SQLRunner implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final SeedProperties seedProperties;
     /**
      * Executes the initial data loading logic.
      * <p>
@@ -56,15 +58,26 @@ public class SQLRunner implements CommandLineRunner {
     public void run(String... args) throws Exception {
         // Roles initialization
         if (roleRepository.count() == 0) {
-            val adminRole = roleRepository.save(new Role(1L, "ROLE_ADMIN"));
-            val customerRole = roleRepository.save(new Role(2L, "ROLE_CUSTOMER"));
-            // Default users creation
+            roleRepository.save(new Role(1L, "ROLE_ADMIN"));
+            roleRepository.save(new Role(2L, "ROLE_CUSTOMER"));
+        }
+
+        // Demo users are opt-in and their passwords must be supplied externally.
+        if (seedProperties.demoUsersEnabled() && userRepository.count() == 0) {
+            if (!StringUtils.hasText(seedProperties.adminPassword())
+                    || !StringUtils.hasText(seedProperties.customerPassword())) {
+                throw new IllegalStateException(
+                        "Demo user seeding is enabled, but demo user passwords are not configured."
+                );
+            }
+            val adminRole = roleRepository.findRoleByRoleNameIgnoreCase("ROLE_ADMIN").orElseThrow();
+            val customerRole = roleRepository.findRoleByRoleNameIgnoreCase("ROLE_CUSTOMER").orElseThrow();
             userRepository.save(
                     new User(
                             1L,
                             "admin",
                             "admin@admin.com",
-                            passwordEncoder.encode("***REMOVED***"),
+                            passwordEncoder.encode(seedProperties.adminPassword()),
                             "https://i.pravatar.cc/300",
                             Set.of(adminRole)
                     )
@@ -74,7 +87,7 @@ public class SQLRunner implements CommandLineRunner {
                             2L,
                             "customer",
                             "customer@customer.com",
-                            passwordEncoder.encode("***REMOVED***"),
+                            passwordEncoder.encode(seedProperties.customerPassword()),
                             "https://i.pravatar.cc/300",
                             Set.of(customerRole)
                     )
@@ -209,4 +222,3 @@ public class SQLRunner implements CommandLineRunner {
         return ThreadLocalRandom.current().nextLong(1, 10001);
     }
 }
-
